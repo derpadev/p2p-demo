@@ -1,6 +1,8 @@
 # P2P video streaming demo
 
-Local lab that compares P2P peer selection strategies (baseline now, hardware-aware later) using headless Chrome peers with throttled CPUs.
+Local lab that compares P2P video streaming against CDN-only streaming using headless Chrome peers with throttled CPUs.
+
+P2P peers use `p2p-media-loader` 2.1.0 with the speed-weighted peer selection from the `p2p-media-loader` fork: each segment is downloaded from a peer picked at random, weighted by how fast that peer has delivered data over the last 15 s. The patched library is `site\vendor\p2p-media-loader-core@2.1.0-weighted.es.js`.
 
 All commands are for Windows CMD, run from this folder (the one with `package.json`).
 
@@ -37,7 +39,7 @@ For a proper CDN-only group to compare with `analyze.mjs`, add `--no-p2p` to a b
 
 ```
 node launcher\batch.mjs cdnonly --runs 5 --peers 10 --interval 5 --cap 4 --no-p2p
-node analysis\analyze.mjs cdnonly baseline2
+node analysis\analyze.mjs cdnonly weighted
 ```
 
 ## 3. Smoke test (one run)
@@ -70,9 +72,8 @@ node launcher\batch.mjs test --runs 2 --peers 4 --interval 5
 Typical comparison workflow (pick peers and cap after calibration; keep them the same for both groups):
 
 ```
-node launcher\batch.mjs baseline --runs 5 --peers 10 --interval 5 --cap 4
-rem ...switch the code to the hardware-aware version...
-node launcher\batch.mjs hwaware --runs 5 --peers 10 --interval 5 --cap 4
+node launcher\batch.mjs cdnonly --runs 5 --peers 10 --interval 5 --cap 4 --no-p2p
+node launcher\batch.mjs weighted --runs 5 --peers 10 --interval 5 --cap 4
 ```
 
 ## 5. Analysis and report
@@ -85,7 +86,7 @@ Examples:
 
 ```
 node analysis\analyze.mjs test
-node analysis\analyze.mjs baseline hwaware
+node analysis\analyze.mjs cdnonly weighted
 ```
 
 Writes to `results\summary\`:

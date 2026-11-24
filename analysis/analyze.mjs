@@ -294,8 +294,11 @@ const configRows = (() => {
   ].join('')
 })()
 
-const sameCode = groups.length === 2 && groups.every((g) => g.config) &&
-  ['launcher/run.mjs', 'site/index.html', 'server.mjs'].map((f) => groups[0].config.codeHashes[f] === groups[1].config.codeHashes[f])
+const vendorHashes = (c) => JSON.stringify(Object.entries(c.codeHashes).filter(([k]) => k.startsWith('site/vendor/')).sort())
+const sameCode = groups.length === 2 && groups.every((g) => g.config) && [
+  ...['launcher/run.mjs', 'site/index.html', 'server.mjs'].map((f) => groups[0].config.codeHashes[f] === groups[1].config.codeHashes[f]),
+  vendorHashes(groups[0].config) === vendorHashes(groups[1].config)
+]
 
 const profileTable = groups.map((g) => `
   <h3>${esc(label(g))}</h3>
@@ -371,7 +374,7 @@ ${issuesHtml}
 
 <h2>Config used</h2>
 <table><tr><th></th>${groups.map((g) => `<th>${esc(g.group)}</th>`).join('')}</tr>${configRows}</table>
-${sameCode ? `<p class="note">Code identical between groups: run.mjs ${sameCode[0] ? 'yes' : '<b>NO</b>'}, index.html ${sameCode[1] ? 'yes' : '<b>NO</b>'}, server.mjs ${sameCode[2] ? 'yes' : '<b>NO</b>'}.</p>` : ''}
+${sameCode ? `<p class="note">Code identical between groups: run.mjs ${sameCode[0] ? 'yes' : '<b>NO</b>'}, index.html ${sameCode[1] ? 'yes' : '<b>NO</b>'}, server.mjs ${sameCode[2] ? 'yes' : '<b>NO</b>'}, site/vendor ${sameCode[3] ? 'yes' : '<b>NO</b>'}.</p>` : ''}
 
 <h2>Per profile <span class="rng">(mean [min–max] across runs)</span></h2>
 ${profileTable}

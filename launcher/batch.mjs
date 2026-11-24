@@ -64,7 +64,7 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(
 const indexHtml = fs.readFileSync(path.join(root, 'site', 'index.html'), 'utf8')
 const libVersions = {
   'hls.js': indexHtml.match(/hls\.js@([\d.]+)/)?.[1] ?? 'unknown',
-  'p2p-media-loader': indexHtml.match(/p2p-media-loader-core@([\d.]+)/)?.[1] ?? 'unknown'
+  'p2p-media-loader': indexHtml.match(/p2p-media-loader-core@([\d.]+(?:-[\w]+)?)/)?.[1] ?? 'unknown'
 }
 
 // ---- helpers ----
@@ -146,7 +146,12 @@ const config = {
   playlistSec: Math.round(playlistSec * 10) / 10,
   tailSec: TAIL_SEC,
   libraries: libVersions,
-  codeHashes: { 'launcher/run.mjs': sha('launcher/run.mjs'), 'site/index.html': sha('site/index.html'), 'server.mjs': sha('server.mjs') },
+  codeHashes: {
+    'launcher/run.mjs': sha('launcher/run.mjs'),
+    'site/index.html': sha('site/index.html'),
+    'server.mjs': sha('server.mjs'),
+    ...Object.fromEntries(fs.readdirSync(path.join(root, 'site', 'vendor')).map((f) => [`site/vendor/${f}`, sha(`site/vendor/${f}`)]))
+  },
   date: new Date().toISOString(),
   finished: null,
   results: []

@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>P2P baseline peer</title>
+<title>P2P peer</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 12px; background: #111; color: #eee; }
   video { width: 480px; max-width: 100%; background: #000; }
@@ -17,7 +17,7 @@
 <script type="importmap">
 {
   "imports": {
-    "p2p-media-loader-core": "https://cdn.jsdelivr.net/npm/p2p-media-loader-core@2.1.0/dist/p2p-media-loader-core.es.min.js",
+    "p2p-media-loader-core": "/vendor/p2p-media-loader-core@2.1.0-weighted.es.js",
     "p2p-media-loader-hlsjs": "https://cdn.jsdelivr.net/npm/p2p-media-loader-hlsjs@2.1.0/dist/p2p-media-loader-hlsjs.es.min.js"
   }
 }
@@ -26,7 +26,7 @@
   import { HlsJsP2PEngine } from "p2p-media-loader-hlsjs";
 
   const params = new URLSearchParams(location.search);
-  const SWARM = params.get("swarm") ?? "devin-baseline";
+  const SWARM = params.get("swarm") ?? "p2p-demo";
   const ID = params.get("id") ?? ("peer-" + Math.random().toString(36).slice(2, 6));
   const PROFILE = params.get("profile") ?? "none";
   const P2P = params.get("p2p") !== "0";
