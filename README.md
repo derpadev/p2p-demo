@@ -2,7 +2,7 @@
 
 Local lab that compares P2P video streaming against CDN-only streaming using headless Chrome peers with throttled CPUs.
 
-P2P peers use `p2p-media-loader` 2.1.0 with the speed-weighted peer selection from the `p2p-media-loader` fork: each segment is downloaded from a peer picked at random, weighted by how fast that peer has delivered data over the last 15 s. The patched library is `site\vendor\p2p-media-loader-core@2.1.0-weighted.es.js`.
+P2P peers use the locally built `p2p-media-loader` Core and HLS adapter bundles in `site\vendor\`. Both are built from the same 4.0.0 fork. Without a configured peer-selection scorer, segment selection remains weighted by each peer's recent download bandwidth.
 
 All commands are for Windows CMD, run from this folder (the one with `package.json`).
 
@@ -100,3 +100,38 @@ Writes to `results\summary\`:
 ```
 start results\summary\test.html
 ```
+
+## Device capability plumbing (experimental)
+
+The demo loads the locally built Core and HLS adapter bundles in
+`site\vendor\`. They should be rebuilt from the same `p2p-media-loader` fork
+and kept together. The adapter bundle expects the import-map name
+`p2p-media-loader-core`; the current Hls.js script version matches the
+adapter's build dependency.
+
+Start the device agent on every device using it and start one relay on a
+machine reachable by all devices. See
+[`tools/device-agent/README.md`](tools/device-agent/README.md) and
+[`tools/capability-relay/README.md`](tools/capability-relay/README.md).
+
+Open the peer page with relay and local-agent URLs, for example:
+
+```
+http://localhost:8080/?relay=ws://192.168.1.20:8787&agent=ws://127.0.0.1:8765
+```
+
+Replace `192.168.1.20` with the relay host's LAN IP. On another device, use
+the same relay URL and its own local agent URL. When opening the demo by a LAN
+IP instead of `localhost`, add that page origin to the local agent's
+`--allowed-origin` list.
+
+To confirm Core peer IDs and capability status in the browser console, enable
+the library debug logs and reload:
+
+```js
+localStorage.debug = "p2pml-core:*";
+```
+
+The Core logs each connected peer ID and whether its capability entry is
+known. Capability sharing is plumbing only; peer selection does not use this
+data yet.

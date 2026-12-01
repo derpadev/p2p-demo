@@ -13,12 +13,12 @@
 <video id="v" muted autoplay playsinline controls></video>
 <pre id="stats">starting...</pre>
 
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.2/dist/hls.min.js"></script>
 <script type="importmap">
 {
   "imports": {
-    "p2p-media-loader-core": "/vendor/p2p-media-loader-core@2.1.0-weighted.es.js",
-    "p2p-media-loader-hlsjs": "https://cdn.jsdelivr.net/npm/p2p-media-loader-hlsjs@2.1.0/dist/p2p-media-loader-hlsjs.es.min.js"
+    "p2p-media-loader-core": "/vendor/p2p-media-loader-core.es.min.js",
+    "p2p-media-loader-hlsjs": "/vendor/p2p-media-loader-hlsjs.es.min.js"
   }
 }
 </script>
@@ -30,6 +30,8 @@
   const ID = params.get("id") ?? ("peer-" + Math.random().toString(36).slice(2, 6));
   const PROFILE = params.get("profile") ?? "none";
   const P2P = params.get("p2p") !== "0";
+  const CAPABILITY_RELAY_URL = params.get("relay") || undefined;
+  const LOCAL_DEVICE_AGENT_URL = params.get("agent") || undefined;
 
   const video = document.getElementById("v");
   const out = document.getElementById("stats");
@@ -43,7 +45,9 @@
         core: {
           swarmId: SWARM,
           announceTrackers: ["ws://localhost:8000"],
-          rtcConfig: { iceServers: [] }
+          rtcConfig: { iceServers: [] },
+          capabilityRelayUrl: CAPABILITY_RELAY_URL,
+          localDeviceAgentUrl: LOCAL_DEVICE_AGENT_URL
         }
       }
     });
