@@ -12,7 +12,7 @@ const resultsDir = path.join(root, 'results')
 const runScript = path.join(here, 'run.mjs')
 
 // ---- command line ----
-const usage = 'usage: node launcher\\batch.mjs <group> [--runs 5] [--peers N] [--interval SEC] [--cap MBPS] [--gap SEC] [--no-p2p] [--overwrite]'
+const usage = 'usage: node launcher\\batch.mjs <group> [--runs 5] [--peers N] [--interval SEC] [--cap MBPS] [--gap SEC] [--relay WS_URL] [--agent WS_URL] [--no-p2p] [--overwrite]'
 const args = process.argv.slice(2)
 if (!args[0] || args[0].startsWith('--')) { console.log(usage); process.exit(1) }
 const group = args[0]
@@ -35,6 +35,12 @@ const CAP = opt('cap')
 const GAP = opt('gap') ?? 10
 const OVERWRITE = args.includes('--overwrite')
 const NO_P2P = args.includes('--no-p2p')
+const argString = (name, envName, def) => {
+  const i = args.indexOf('--' + name)
+  return i >= 0 && args[i + 1] ? args[i + 1] : (process.env[envName] || def)
+}
+const RELAY_URL = argString('relay', 'P2P_RELAY_URL', 'ws://127.0.0.1:8787')
+const AGENT_URL = argString('agent', 'P2P_AGENT_URL', 'ws://127.0.0.1:8765')
 
 // ---- read the launcher's fixed settings from its source, so the config records exactly what run.mjs used ----
 const runSrc = fs.readFileSync(runScript, 'utf8')
@@ -139,6 +145,8 @@ const config = {
   capSetByBatch: CAP !== undefined,
   gapSec: GAP,
   p2p: !NO_P2P,
+  relayUrl: RELAY_URL,
+  agentUrl: AGENT_URL,
   mix: MIX,
   profiles: PROFILES,
   assignedPeers: assigned,
@@ -207,7 +215,15 @@ for (let n = 1; n <= RUNS; n++) {
   entry.capMbps = pre.capMbps
 
   log(`\n[${stamp()}] ===== ${name} (${n}/${RUNS}) =====`)
-  const child = spawn(process.execPath, [runScript, name, '--peers', String(PEERS), '--interval', String(INTERVAL), ...(NO_P2P ? ['--no-p2p'] : [])], { cwd: root })
+  const child = spawn(process.execPath, [
+    runScript,
+    name,
+    '--peers', String(PEERS),
+    '--interval', String(INTERVAL),
+    '--relay', RELAY_URL,
+    '--agent', AGENT_URL,
+    ...(NO_P2P ? ['--no-p2p'] : [])
+  ], { cwd: root })
   const tee = (chunk) => { process.stdout.write(chunk); fs.appendFileSync(logFile, chunk) }
   child.stdout.on('data', tee)
   child.stderr.on('data', tee)

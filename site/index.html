@@ -32,6 +32,8 @@
   const P2P = params.get("p2p") !== "0";
   const CAPABILITY_RELAY_URL = params.get("relay") || undefined;
   const LOCAL_DEVICE_AGENT_URL = params.get("agent") || undefined;
+  const RUN_ID = params.get("runId") || undefined;
+  const VIEWER_LABEL = params.get("viewerLabel") || ID;
 
   const video = document.getElementById("v");
   const out = document.getElementById("stats");
@@ -53,6 +55,30 @@
     });
 
     const engine = hls.p2pEngine;
+    if (CAPABILITY_RELAY_URL && RUN_ID) {
+      let identitySocket;
+      const registerIdentity = () => {
+        try {
+          const peerId = engine.core?.getPeerId?.();
+          if (!peerId || !identitySocket || identitySocket.readyState !== WebSocket.OPEN) return;
+          identitySocket.send(JSON.stringify({
+            type: "browser_identity",
+            v: 1,
+            runId: RUN_ID,
+            viewerLabel: VIEWER_LABEL,
+            peerId
+          }));
+        } catch (error) {
+          console.warn("Could not register browser telemetry identity", error);
+        }
+      };
+      try {
+        identitySocket = new WebSocket(CAPABILITY_RELAY_URL);
+        identitySocket.addEventListener("open", registerIdentity);
+      } catch (error) {
+        console.warn("Could not connect telemetry identity socket", error);
+      }
+    }
     engine.addEventListener("onChunkDownloaded", (bytes, source) => {
       if (source === "http") s.cdn += bytes; else s.p2pDown += bytes;
     });

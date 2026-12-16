@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import path from 'node:path'
+import net from 'node:net'
 import { fileURLToPath } from 'node:url'
 
 const BASE = 'http://localhost:8080'
@@ -10,7 +11,7 @@ const resultsDir = path.join(here, '..', 'results')
 // ---- command line ----
 const args = process.argv.slice(2)
 if (!args[0] || args[0].startsWith('--')) {
-  console.log('usage: node launcher\\run.mjs <run-name> [--peers N] [--interval SECONDS] [--no-p2p] [--headed]')
+  console.log('usage: node launcher\\run.mjs <run-name> [--peers N] [--interval SECONDS] [--relay WS_URL] [--agent WS_URL] [--no-p2p] [--headed]')
   process.exit(1)
 }
 const runName = args[0].replace(/[^a-zA-Z0-9_-]/g, '') || 'run'
@@ -22,6 +23,12 @@ const PEERS = opt('peers', 6)
 const INTERVAL = opt('interval', 5) // seconds between joins
 const HEADED = args.includes('--headed')
 const NO_P2P = args.includes('--no-p2p')
+const optString = (name, envName, def) => {
+  const i = args.indexOf('--' + name)
+  return i >= 0 && args[i + 1] ? args[i + 1] : (process.env[envName] || def)
+}
+const RELAY_URL = optString('relay', 'P2P_RELAY_URL', 'ws://127.0.0.1:8787')
+const AGENT_URL = optString('agent', 'P2P_AGENT_URL', 'ws://127.0.0.1:8765')
 const STDIN_STOP = args.includes('--stdin-stop') // used by the dashboard: a "stop" line on stdin ends the run early
 const CLIP_SEC = 120
 const TAIL_SEC = 60
@@ -56,6 +63,67 @@ try {
   process.exit(1)
 }
 
+function tcpReachable(url, name) {
+  return new Promise((resolve) => {
+    let parsed
+    try { parsed = new URL(url) } catch {
+      console.log(`Preflight failed: invalid ${name} URL "${url}"`)
+      resolve(false)
+      return
+    }
+    const socket = net.createConnection({
+      host: parsed.hostname,
+      port: Number(parsed.port || (parsed.protocol === 'wss:' ? 443 : 80)),
+    })
+    socket.setTimeout(2000)
+    socket.once('connect', () => { socket.destroy(); resolve(true) })
+    socket.once('timeout', () => { socket.destroy(); resolve(false) })
+    socket.once('error', () => resolve(false))
+  })
+}
+
+async function relayReachable(url) {
+  try {
+    const parsed = new URL(url)
+    const httpUrl = new URL('/__telemetry', `${parsed.protocol === 'wss:' ? 'https:' : 'http:'}//${parsed.host}`)
+    const response = await fetch(httpUrl, { signal: AbortSignal.timeout(3000) })
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
+async function preflightTelemetry() {
+  const relayOk = await relayReachable(RELAY_URL)
+  const agentOk = await tcpReachable(AGENT_URL, 'agent')
+  if (!relayOk) {
+    console.log(`Preflight failed: capability relay is not reachable at ${RELAY_URL}. Start it with: python tools\\capability-relay\\relay.py`)
+  }
+  if (!agentOk) {
+    console.log(`Preflight warning: local device agent is not reachable at ${AGENT_URL}. Telemetry will be unavailable; start it with: python tools\\device-agent\\device_agent.py`)
+  }
+  return relayOk
+}
+
+async function sendRelayLifecycle(type) {
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = () => { if (!settled) { settled = true; resolve() } }
+    let socket
+    try { socket = new WebSocket(RELAY_URL) } catch { finish(); return }
+    const timer = setTimeout(() => { try { socket.close() } catch {} finish() }, 3000)
+    socket.addEventListener('open', () => {
+      socket.send(JSON.stringify({ type, v: 1, runId: runName }))
+      clearTimeout(timer)
+      socket.close()
+      finish()
+    })
+    socket.addEventListener('error', () => { clearTimeout(timer); finish() })
+  })
+}
+
+if (!(await preflightTelemetry())) process.exit(1)
+await sendRelayLifecycle('run_start')
 console.log(await (await fetch(`${BASE}/__run?name=${runName}`)).text())
 
 const browser = await chromium.launch({
@@ -89,7 +157,9 @@ try {
     const cdp = await context.newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: PROFILES[profile] })
 
-    await page.goto(`${BASE}/?id=${id}&profile=${profile}${NO_P2P ? '&p2p=0' : ''}`)
+    const relayParam = RELAY_URL ? `&relay=${encodeURIComponent(RELAY_URL)}` : ''
+    const agentParam = AGENT_URL ? `&agent=${encodeURIComponent(AGENT_URL)}` : ''
+    await page.goto(`${BASE}/?id=${encodeURIComponent(id)}&profile=${encodeURIComponent(profile)}&runId=${encodeURIComponent(runName)}&viewerLabel=${encodeURIComponent(id)}${relayParam}${agentParam}${NO_P2P ? '&p2p=0' : ''}`)
     console.log(`[${stamp()}] ${id} joined as ${profile} (CPU x${PROFILES[profile]})${NO_P2P ? ', CDN only' : ''}`)
   }
 
@@ -101,6 +171,7 @@ try {
 } finally {
   console.log(await (await fetch(BASE + '/__stop')).text())
   await browser.close()
+  await sendRelayLifecycle('run_end')
   if (STDIN_STOP) process.stdin.destroy()
 }
 
